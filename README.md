@@ -24,6 +24,8 @@ A web application for organizing workplace gift exchanges with Slack bot integra
 
 ## Manual Setup Guide
 
+To put the site back online for a new year, follow [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ### Prerequisites
 
 - Node.js 18+ 
@@ -74,6 +76,9 @@ APP_PASSWORD=your-secure-password
 
 # Slack Bot Token (Optional) - Can also be configured via UI
 SLACK_BOT_TOKEN=xoxb-your-slack-bot-token
+
+# Slack Signing Secret (Required for the Slack bot conversations)
+SLACK_SIGNING_SECRET=your-slack-signing-secret
 ```
 
 #### Generating a Session Secret
@@ -170,7 +175,9 @@ npm start
 | `SESSION_SECRET` | Yes | Secret for session encryption (32+ chars) |
 | `APP_PASSWORD` | Yes | Password to access the admin dashboard |
 | `SLACK_BOT_TOKEN` | No | Slack bot token (can be set via UI instead) |
+| `SLACK_SIGNING_SECRET` | For Slack events | Verifies that events come from Slack; without it they are rejected |
 | `PORT` | No | Server port (default: 5000) |
+| `HOST` | No | Listen address (default: 0.0.0.0) |
 
 ### Slack Bot Configuration via UI
 
