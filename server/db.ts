@@ -1,9 +1,6 @@
-import { Pool, neonConfig } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-serverless';
-import ws from "ws";
+import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "@shared/schema";
-
-neonConfig.webSocketConstructor = ws;
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -14,13 +11,13 @@ if (!databaseUrl) {
   );
 }
 
-export const pool = new Pool({ 
+export const pool = new pg.Pool({
   connectionString: databaseUrl,
   connectionTimeoutMillis: 10000,
 });
 
-pool.on('error', (err) => {
-  console.error('Unexpected database pool error:', err);
+pool.on("error", (err) => {
+  console.error("Unexpected database pool error:", err);
 });
 
 export const db = drizzle({ client: pool, schema });

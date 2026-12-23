@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertParticipantSchema, insertExclusionSchema, ONBOARDING_STATES, CONTACT_STATUS } from "@shared/schema";
 import { z } from "zod";
+import { createHmac, timingSafeEqual } from "crypto";
 import { toZonedTime, fromZonedTime } from "date-fns-tz";
 import { addDays, setHours, setMinutes, setSeconds, setMilliseconds, isBefore } from "date-fns";
 
@@ -55,6 +56,34 @@ function getFirstReminderDate(timezone: string | null, notificationDate: Date): 
     console.error(`Invalid timezone "${tz}", using default:`, error);
     return addDays(notificationDate, 7);
   }
+}
+
+// Verify that a request to the events webhook really comes from Slack
+// (https://api.slack.com/authentication/verifying-requests-from-slack)
+function isValidSlackRequest(req: { headers: Record<string, any>; rawBody?: unknown }): boolean {
+  const secret = process.env.SLACK_SIGNING_SECRET;
+  if (!secret) {
+    console.error("SLACK_SIGNING_SECRET is not set; rejecting Slack event");
+    return false;
+  }
+  const timestamp = String(req.headers["x-slack-request-timestamp"] || "");
+  const signature = String(req.headers["x-slack-signature"] || "");
+  if (!/^\d+$/.test(timestamp) || !signature || !Buffer.isBuffer(req.rawBody)) {
+    return false;
+  }
+  // Reject requests older than 5 minutes to prevent replays
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 60 * 5) {
+    return false;
+  }
+  const expected =
+    "v0=" +
+    createHmac("sha256", secret)
+      .update(`v0:${timestamp}:`)
+      .update(req.rawBody)
+      .digest("hex");
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 // Helper to get Slack token - first from DB, then from env
@@ -1404,6 +1433,10 @@ export async function registerRoutes(
   // Slack Events webhook - receives messages from users
   app.post("/api/slack/events", async (req, res) => {
     try {
+      if (!isValidSlackRequest(req)) {
+        return res.status(401).json({ error: "Invalid Slack signature" });
+      }
+
       // Handle Slack URL verification challenge
       if (req.body.type === "url_verification") {
         return res.json({ challenge: req.body.challenge });
